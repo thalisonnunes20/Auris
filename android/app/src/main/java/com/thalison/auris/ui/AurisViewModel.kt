@@ -20,6 +20,8 @@ import com.thalison.auris.data.model.SpotifyPlaylist
 import com.thalison.auris.data.model.Track
 import com.thalison.auris.data.model.UpdateInfo
 import com.thalison.auris.updater.UpdateCheckResult
+import com.thalison.auris.youtube.YtMusicItem
+import com.thalison.auris.youtube.YtMusicSection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,6 +41,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 enum class SearchProvider {
     CATALOG,
+    YT_MUSIC,
     YOUTUBE,
 }
 
@@ -52,6 +55,8 @@ data class AurisUiState(
     val catalogAlbums: List<CatalogAlbum> = emptyList(),
     val catalogArtists: List<CatalogArtist> = emptyList(),
     val searching: Boolean = false,
+    val ytMusicSections: List<YtMusicSection> = emptyList(),
+    val ytMusicLoading: Boolean = false,
     val favoriteTracks: List<Track> = emptyList(),
     val savedPlaylists: List<SavedPlaylist> = emptyList(),
     val selectedSavedPlaylistId: String? = null,
@@ -164,6 +169,7 @@ class AurisViewModel(application: Application) : AndroidViewModel(application) {
     private val artworkResolver = app.artworkResolver
     private val catalogClient = app.catalogClient
     private val ytResolver = app.ytResolver
+    private val ytMusicClient = app.ytMusicClient
     private val downloader = app.downloader
     private val localScanner = app.localScanner
     private val spotifyManager = app.spotifyManager
@@ -194,6 +200,7 @@ class AurisViewModel(application: Application) : AndroidViewModel(application) {
     init {
         playerController.connect()
         loadInitialState()
+        loadYouTubeMusicExplore()
         startRemoteHeartbeatLoop()
         viewModelScope.launch {
             var lastTrackId: String? = null
@@ -434,6 +441,26 @@ class AurisViewModel(application: Application) : AndroidViewModel(application) {
                         _uiState.update { it.copy(searching = false) }
                         _messages.tryEmit("Search error: ${err.message}")
                     }
+            } else if (provider == SearchProvider.YT_MUSIC) {
+                runCatching {
+                    val ymResults = ytMusicClient.searchMusic(clean).getOrNull().orEmpty()
+                    ymResults.ifEmpty { ytResolver.searchTracks(clean) }
+                }
+                    .onSuccess { results ->
+                        _uiState.update {
+                            it.copy(
+                                searchResults = results,
+                                searching = false,
+                            )
+                        }
+                        if (results.isEmpty()) {
+                            _messages.tryEmit("No results found for \"$clean\".")
+                        }
+                    }
+                    .onFailure { err ->
+                        _uiState.update { it.copy(searching = false) }
+                        _messages.tryEmit("Search error: ${err.message}")
+                    }
             } else {
                 runCatching {
                     if (useServer) {
@@ -459,6 +486,55 @@ class AurisViewModel(application: Application) : AndroidViewModel(application) {
                         _messages.tryEmit("Search error: ${err.message}")
                     }
             }
+        }
+    }
+
+    fun loadYouTubeMusicExplore(force: Boolean = false) {
+        if (!force && (_uiState.value.ytMusicLoading || _uiState.value.ytMusicSections.isNotEmpty())) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(ytMusicLoading = true) }
+            ytMusicClient.fetchExploreSections()
+                .onSuccess { sections ->
+                    _uiState.update { it.copy(ytMusicSections = sections, ytMusicLoading = false) }
+                }
+                .onFailure {
+                    _uiState.update { it.copy(ytMusicLoading = false) }
+                }
+        }
+    }
+
+    fun openYtMusicItem(item: YtMusicItem) {
+        if (item.track != null) {
+            playerController.playSingle(item.track)
+            return
+        }
+        val browseId = item.browseId ?: return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    spotifyLoading = true,
+                    selectedSavedPlaylistId = null,
+                    viewingFavorites = false,
+                    viewingAllUnified = false,
+                    selectedCollectionTitle = item.title,
+                    selectedCollectionCover = item.artworkUri,
+                    spotifyTracks = emptyList(),
+                )
+            }
+            ytMusicClient.fetchPlaylistTracks(browseId, item.title)
+                .onSuccess { (title, tracks) ->
+                    _uiState.update {
+                        it.copy(
+                            selectedCollectionTitle = title,
+                            spotifyTracks = tracks,
+                            spotifyLoading = false,
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(spotifyLoading = false) }
+                    _messages.tryEmit(err.message ?: "Não foi possível abrir esta playlist do YT Music.")
+                }
         }
     }
 

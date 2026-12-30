@@ -45,6 +45,46 @@ func IsYouTubeURL(raw string) bool {
 }
 
 func SearchFirstVideoURL(ctx context.Context, query string) (string, error) {
+	if items, err := SearchVideos(ctx, query, 8); err == nil && len(items) > 0 {
+		qLower := strings.ToLower(strings.TrimSpace(query))
+		unwanted := []string{
+			"slowed", "reverb", "sped up", "speed up", "nightcore",
+			"remix", "live", "ao vivo", "cover", "karaoke",
+			"reaction", "react", "8d", "bass boosted", "instrumental",
+			"1 hour", "1 hora", "full album", "playlist", "mashup",
+		}
+		bestIdx := 0
+		bestScore := -9999
+		for i, it := range items {
+			score := 0
+			titleLower := strings.ToLower(it.Title)
+			artLower := strings.ToLower(it.Artist)
+			if strings.Contains(artLower, "topic") || strings.Contains(artLower, "vevo") {
+				score += 20
+			}
+			if strings.Contains(titleLower, "official audio") || strings.Contains(titleLower, "official") {
+				score += 10
+			}
+			if it.DurationMs > 900*1000 {
+				score -= 60
+			}
+			for _, tag := range unwanted {
+				if strings.Contains(titleLower, tag) && !strings.Contains(qLower, tag) {
+					score -= 45
+				}
+			}
+			// Prefer earlier search rank slightly on ties
+			score -= i * 2
+			if score > bestScore {
+				bestScore = score
+				bestIdx = i
+			}
+		}
+		if items[bestIdx].YouTubeURL != "" {
+			return items[bestIdx].YouTubeURL, nil
+		}
+	}
+
 	searchURL := "https://www.youtube.com/results?search_query=" + url.QueryEscape(strings.TrimSpace(query))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, searchURL, nil)
 	if err != nil {

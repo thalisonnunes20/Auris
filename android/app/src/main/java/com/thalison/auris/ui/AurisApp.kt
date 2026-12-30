@@ -375,6 +375,8 @@ fun AurisApp(viewModel: AurisViewModel) {
                             onSetSearchProvider = viewModel::setSearchProvider,
                             onOpenCatalogAlbum = viewModel::openCatalogAlbum,
                             onOpenCatalogArtist = viewModel::openCatalogArtist,
+                            onLoadYtMusicExplore = { viewModel.loadYouTubeMusicExplore(true) },
+                            onOpenYtMusicItem = viewModel::openYtMusicItem,
                             onClearSearch = viewModel::clearSearch,
                             onImportLink = viewModel::importSpotifyLink,
                             onImportPlaylistFile = { playlistFilePicker.launch(arrayOf("application/json", "text/*", "*/*")) },

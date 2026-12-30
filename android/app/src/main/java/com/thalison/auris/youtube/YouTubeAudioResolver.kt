@@ -304,30 +304,43 @@ class YouTubeAudioResolver(
         targetDurationMs: Long,
     ): StreamInfoItem {
         val targetSec = targetDurationMs / 1000L
-        val lowerTitle = title.lowercase()
-        val lowerArtist = artist.lowercase()
+        val lowerTitle = title.lowercase().trim()
+        val lowerArtist = artist.lowercase().trim()
+        val unwantedTags = listOf(
+            "slowed", "reverb", "sped up", "speed up", "nightcore",
+            "remix", "live", "ao vivo", "cover", "karaoke",
+            "reaction", "react", "8d", "bass boosted", "instrumental",
+            "1 hour", "1 hora", "full album", "playlist", "mashup",
+        )
 
         return candidates.maxByOrNull { item ->
             var score = 0
             val itemName = item.name.orEmpty().lowercase()
-            if (itemName.contains(lowerTitle)) score += 30
-            if (lowerArtist.isNotBlank() && itemName.contains(lowerArtist)) score += 20
-            if (itemName.contains("official audio") || itemName.contains("audio")) score += 10
-            if (itemName.contains("topic") || item.uploaderName.orEmpty().lowercase().contains("topic")) {
-                score += 15
+            val uploader = item.uploaderName.orEmpty().lowercase()
+
+            if (itemName == lowerTitle) score += 45
+            else if (itemName.contains(lowerTitle)) score += 30
+
+            if (lowerArtist.isNotBlank() && (itemName.contains(lowerArtist) || uploader.contains(lowerArtist))) {
+                score += 25
             }
-            if (itemName.contains("1 hour") || itemName.contains("full album") || item.duration > 900) {
-                score -= 50
+            if (itemName.contains("official audio") || itemName.contains("official music video")) score += 12
+            if (uploader.endsWith("- topic") || itemName.contains("topic") || uploader.contains("vevo")) {
+                score += 25
             }
-            if (itemName.contains("cover") && !lowerTitle.contains("cover")) score -= 15
-            if (itemName.contains("karaoke") && !lowerTitle.contains("karaoke")) score -= 30
+            if (item.duration > 900) score -= 60
+            for (tag in unwantedTags) {
+                if (itemName.contains(tag) && !lowerTitle.contains(tag) && !lowerArtist.contains(tag)) {
+                    score -= 45
+                }
+            }
             if (targetSec > 0) {
                 val diff = abs(item.duration - targetSec)
                 score += when {
-                    diff <= 5 -> 40
-                    diff <= 15 -> 25
-                    diff <= 30 -> 10
-                    diff > 120 -> -25
+                    diff <= 3 -> 60
+                    diff <= 10 -> 35
+                    diff <= 20 -> 15
+                    diff > 45 -> -35
                     else -> 0
                 }
             }

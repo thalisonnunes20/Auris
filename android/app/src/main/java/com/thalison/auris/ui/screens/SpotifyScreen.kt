@@ -91,6 +91,7 @@ import com.thalison.auris.ui.SearchProvider
 import com.thalison.auris.ui.components.TrackArtwork
 import com.thalison.auris.ui.components.TrackRow
 import com.thalison.auris.ui.i18n.LocalStrings
+import com.thalison.auris.youtube.YtMusicItem
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -104,6 +105,8 @@ fun SpotifyScreen(
     onSetSearchProvider: (SearchProvider) -> Unit,
     onOpenCatalogAlbum: (CatalogAlbum) -> Unit,
     onOpenCatalogArtist: (CatalogArtist) -> Unit,
+    onLoadYtMusicExplore: () -> Unit,
+    onOpenYtMusicItem: (YtMusicItem) -> Unit,
     onClearSearch: () -> Unit,
     onImportLink: (String) -> Unit,
     onImportPlaylistFile: () -> Unit,
@@ -228,35 +231,6 @@ fun SpotifyScreen(
                 }
             } else {
                 baseUnified
-            }
-
-            if (displayTracks.isNotEmpty()) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Button(
-                        onClick = { onPlayTracks(displayTracks, 0) },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(s.playAll, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    OutlinedButton(
-                        onClick = { onPlayShuffled(displayTracks) },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(s.shuffle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (!uiState.viewingAllUnified) {
-                        IconButton(onClick = { onDownloadAll(displayTracks) }) {
-                            Icon(Icons.Outlined.Download, contentDescription = s.downloadAll)
-                        }
-                    }
-                }
             }
 
             if (uiState.spotifyLoading) {
@@ -534,12 +508,17 @@ fun SpotifyScreen(
                 FilterChip(
                     selected = uiState.searchProvider == SearchProvider.CATALOG,
                     onClick = { onSetSearchProvider(SearchProvider.CATALOG) },
-                    label = { Text(s.searchCatalog) },
+                    label = { Text(s.searchCatalog, maxLines = 1) },
+                )
+                FilterChip(
+                    selected = uiState.searchProvider == SearchProvider.YT_MUSIC,
+                    onClick = { onSetSearchProvider(SearchProvider.YT_MUSIC) },
+                    label = { Text("YT Music", maxLines = 1) },
                 )
                 FilterChip(
                     selected = uiState.searchProvider == SearchProvider.YOUTUBE,
                     onClick = { onSetSearchProvider(SearchProvider.YOUTUBE) },
-                    label = { Text(s.searchYouTube) },
+                    label = { Text(s.searchYouTube, maxLines = 1) },
                 )
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = {
@@ -940,6 +919,83 @@ fun SpotifyScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (uiState.language == com.thalison.auris.data.model.AppLanguage.PT_BR) {
+                            "Explorar YouTube Music"
+                        } else {
+                            "Explore YouTube Music"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onLoadYtMusicExplore, enabled = !uiState.ytMusicLoading) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = s.refresh)
+                    }
+                }
+            }
+
+            if (uiState.ytMusicLoading) {
+                item {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                }
+            } else {
+                uiState.ytMusicSections.forEach { section ->
+                    item {
+                        Text(
+                            text = section.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    item {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(section.items, key = { "${section.title}_${it.id}" }) { ymItem ->
+                                Column(
+                                    modifier = Modifier
+                                        .width(124.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { onOpenYtMusicItem(ymItem) }
+                                        .padding(4.dp),
+                                ) {
+                                    TrackArtwork(
+                                        artworkUri = ymItem.artworkUri,
+                                        isCurrent = false,
+                                        sizeDp = 116,
+                                        cornerRadiusDp = 12,
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = ymItem.title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (ymItem.subtitle.isNotBlank()) {
+                                        Text(
+                                            text = ymItem.subtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

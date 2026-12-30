@@ -21,6 +21,7 @@ import com.thalison.auris.server.AurisServerClient
 import com.thalison.auris.spotify.SpotifyManager
 import com.thalison.auris.updater.GitHubUpdater
 import com.thalison.auris.youtube.YouTubeAudioResolver
+import com.thalison.auris.youtube.YouTubeMusicClient
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -38,6 +39,8 @@ class AurisApplication : Application(), SingletonImageLoader.Factory {
     lateinit var catalogClient: CatalogClient
         private set
     lateinit var ytResolver: YouTubeAudioResolver
+        private set
+    lateinit var ytMusicClient: YouTubeMusicClient
         private set
     lateinit var serverClient: AurisServerClient
         private set
@@ -67,6 +70,7 @@ class AurisApplication : Application(), SingletonImageLoader.Factory {
         artworkResolver = TrackArtworkResolver(okHttpClient, libraryRepo)
         catalogClient = CatalogClient(okHttpClient)
         ytResolver = YouTubeAudioResolver(okHttpClient) { prefs.buildYouTubeCookieHeader() }
+        ytMusicClient = YouTubeMusicClient(okHttpClient) { prefs.buildYouTubeCookieHeader() }
         serverClient = AurisServerClient(okHttpClient)
         downloader = TrackDownloader(
             context = this,

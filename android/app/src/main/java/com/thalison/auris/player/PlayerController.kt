@@ -615,7 +615,8 @@ class PlayerController(
         }
 
         val offlineMatch = track.spotifyId?.let { downloadsRepo.findBySpotifyId(it) }
-            ?: downloadsRepo.findByTitleArtist(track.title, track.artist)
+            ?: if (track.youtubeUrl.isNullOrBlank()) downloadsRepo.findByTitleArtist(track.title, track.artist)
+            else downloadsRepo.findByTitleArtist(track.title, track.artist)?.takeIf { it.youtubeUrl == track.youtubeUrl }
         if (offlineMatch != null && downloadsRepo.isAccessible(offlineMatch)) {
             offlineMatch.localUri?.let {
                 return ResolvedPlayable(Uri.parse(it), offlineMatch.durationMs, offlineMatch.artworkUri)
