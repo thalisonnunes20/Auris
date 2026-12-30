@@ -1,0 +1,31 @@
+services:
+  auris-server:
+    image: ghcr.io/thalisonnunes20/auris-server:latest
+    # Para desenvolvimento local, comente a linha acima e descomente abaixo:
+    # build:
+    #   context: ./server
+    container_name: auris-server
+    restart: unless-stopped
+    ports:
+      - "${AURIS_BIND_HOST:-0.0.0.0}:${AURIS_PORT:-8787}:8787"
+      - "${AURIS_BIND_HOST:-0.0.0.0}:${AURIS_WEB_PORT:-8788}:8788"
+    environment:
+      AURIS_SERVER_NAME: "${AURIS_SERVER_NAME:-Auris Server}"
+      AURIS_API_TOKEN: "${AURIS_API_TOKEN:-}"
+      AURIS_DATA_DIR: /data
+      AURIS_LIBRARY_DIR: /data/library
+      AURIS_WEB_PORT: "${AURIS_WEB_PORT:-8788}"
+      AURIS_API_DOMAIN: "${AURIS_API_DOMAIN:-}"
+      AURIS_WEB_DOMAIN: "${AURIS_WEB_DOMAIN:-}"
+      AURIS_YTDLP_COOKIES: "${AURIS_YTDLP_COOKIES:-/data/cookies.txt}"
+      AURIS_MAX_UPLOAD_MB: "${AURIS_MAX_UPLOAD_MB:-100}"
+    volumes:
+      - ./data/db:/data/db
+      - ./data/media:/data/media
+      - ./data/library:/data/library
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/auris-server", "-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s

@@ -1,0 +1,9 @@
+data/
+*.db
+*.db-*
+*.sqlite*
+*.exe
+auris-server
+coverage.out
+.env
+.git/

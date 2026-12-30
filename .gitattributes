@@ -1,0 +1,31 @@
+# Normalize text files to LF
+* text=auto eol=lf
+
+# Windows scripts
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Unix scripts / Gradle wrapper
+*.sh text eol=lf
+gradlew text eol=lf
+
+# Binary files
+*.jar binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.mp3 binary
+*.m4a binary
+*.aac binary
+*.ogg binary
+*.opus binary
+*.flac binary
+*.wav binary
+*.webm binary
+*.apk binary
+*.aab binary
+*.jks binary
+*.keystore binary
