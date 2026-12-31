@@ -64,13 +64,73 @@ Auris/
 ### Option 1: Windows One-Click
 Double-click [`iniciar-servidor.bat`](iniciar-servidor.bat) in the repo root to start the server across your local network.
 
-### Option 2: Docker (GHCR)
+### Option 2: Docker (GHCR) & Portainer
 
 ```bash
 cp .env.example .env
 # Edit AURIS_API_TOKEN (optional) and AURIS_SERVER_NAME in .env
 docker compose up -d
 ```
+
+#### Portainer Stack Example (with separate Docker network)
+
+First create an isolated network once (`docker network create auris_net` or in **Portainer → Networks → Add network**), then paste this stack in **Portainer → Stacks → Add stack**:
+
+```yaml
+services:
+  auris-server:
+    image: ghcr.io/thalisonnunes20/auris-server:latest
+    container_name: auris-server
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+      - "8788:8788"
+    environment:
+      AURIS_SERVER_NAME: "Auris Server"
+      AURIS_API_TOKEN: "change-me-strong-token"
+      AURIS_ALLOW_REGISTRATION: "true"
+      AURIS_DATA_DIR: "/data"
+      AURIS_LIBRARY_DIR: "/data/library"
+      AURIS_BIND_HOST: "0.0.0.0"
+      AURIS_PORT: "8787"
+      AURIS_WEB_PORT: "8788"
+      AURIS_API_DOMAIN: ""
+      AURIS_WEB_DOMAIN: ""
+      AURIS_YTDLP_COOKIES: "/data/cookies.txt"
+      AURIS_MAX_UPLOAD_MB: "100"
+    volumes:
+      - auris_db:/data/db
+      - auris_media:/data/media
+      - auris_library:/data/library
+    networks:
+      - auris_net
+
+volumes:
+  auris_db:
+  auris_media:
+  auris_library:
+
+networks:
+  auris_net:
+    external: true
+```
+
+#### Environment Variables Reference
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `AURIS_SERVER_NAME` | `Auris Server` | Display name shown in the Android app and Web UI |
+| `AURIS_API_TOKEN` | *(empty)* | Optional static admin/API token. Leave empty for open LAN or user-account-only auth |
+| `AURIS_ALLOW_REGISTRATION` | `true` | Enables/disables public account registration on Web/API (`true` / `false`) |
+| `AURIS_BIND_HOST` | `0.0.0.0` | Network interface IP to bind (`0.0.0.0` for all interfaces, or a specific LAN/VPN IP) |
+| `AURIS_PORT` | `8787` | HTTP API port used by the Android app |
+| `AURIS_WEB_PORT` | `8788` | Web UI port (`0` disables the Web UI) |
+| `AURIS_API_DOMAIN` | *(empty)* | Optional fixed domain/origin allowed for the API (CORS / reverse proxy) |
+| `AURIS_WEB_DOMAIN` | *(empty)* | Optional fixed domain/origin allowed for the Web UI (CORS / reverse proxy) |
+| `AURIS_DATA_DIR` | `./data` | Base directory for SQLite DB, covers, and downloaded/uploaded media (`/data` in Docker) |
+| `AURIS_LIBRARY_DIR` | `./data/library` | Folder scanned for manual local audio files (`/data/library` in Docker) |
+| `AURIS_YTDLP_COOKIES` | *(empty)* | Optional path to `cookies.txt` for `yt-dlp` inside the container |
+| `AURIS_MAX_UPLOAD_MB` | `100` | Maximum allowed file size per upload in MB |
 
 - **Android App API:** `http://YOUR_IP:8787` (health check at `/health`)
 - **PC Web UI:** `http://YOUR_IP:8788`

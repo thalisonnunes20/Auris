@@ -12,6 +12,7 @@ services:
     environment:
       AURIS_SERVER_NAME: "${AURIS_SERVER_NAME:-Auris Server}"
       AURIS_API_TOKEN: "${AURIS_API_TOKEN:-}"
+      AURIS_ALLOW_REGISTRATION: "${AURIS_ALLOW_REGISTRATION:-true}"
       AURIS_DATA_DIR: /data
       AURIS_LIBRARY_DIR: /data/library
       AURIS_WEB_PORT: "${AURIS_WEB_PORT:-8788}"
@@ -23,9 +24,15 @@ services:
       - ./data/db:/data/db
       - ./data/media:/data/media
       - ./data/library:/data/library
+    networks:
+      - auris_net
     healthcheck:
       test: ["CMD", "/usr/local/bin/auris-server", "-healthcheck"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 5s
+
+networks:
+  auris_net:
+    driver: bridge
