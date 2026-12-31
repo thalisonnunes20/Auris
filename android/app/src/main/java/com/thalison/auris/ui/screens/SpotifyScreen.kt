@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -115,6 +116,7 @@ fun SpotifyScreen(
     onOpenAllUnified: () -> Unit,
     onPlayAllUnified: (shuffle: Boolean) -> Unit,
     onOpenFavorites: () -> Unit,
+    onOpenHistory: () -> Unit,
     onOpenYouTubeLiked: () -> Unit,
     onOpenSavedPlaylist: (SavedPlaylist) -> Unit,
     onSyncSavedPlaylist: (SavedPlaylist) -> Unit,
@@ -257,6 +259,31 @@ fun SpotifyScreen(
                     )
                 }
             } else {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Button(
+                        onClick = { onPlayTracks(displayTracks, 0) },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(s.playAll, maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = { onPlayShuffled(displayTracks) },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(s.shuffle, maxLines = 1)
+                    }
+                    IconButton(onClick = { onDownloadAll(displayTracks) }) {
+                        Icon(Icons.Outlined.Download, contentDescription = s.downloadOffline)
+                    }
+                }
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -733,6 +760,41 @@ fun SpotifyScreen(
                             )
                             Text(
                                 text = s.favoritesSubtitle(uiState.favoriteTracks.size),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenHistory() },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.History,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier
+                                .size(46.dp)
+                                .padding(8.dp),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (uiState.language == com.thalison.auris.data.model.AppLanguage.PT_BR) "Histórico" else "History",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text = s.trackCountShort(uiState.historyTracks.size),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }

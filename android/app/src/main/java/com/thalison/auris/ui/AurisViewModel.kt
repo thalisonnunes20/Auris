@@ -58,6 +58,7 @@ data class AurisUiState(
     val ytMusicSections: List<YtMusicSection> = emptyList(),
     val ytMusicLoading: Boolean = false,
     val favoriteTracks: List<Track> = emptyList(),
+    val historyTracks: List<Track> = emptyList(),
     val savedPlaylists: List<SavedPlaylist> = emptyList(),
     val selectedSavedPlaylistId: String? = null,
     val viewingFavorites: Boolean = false,
@@ -213,6 +214,9 @@ class AurisViewModel(application: Application) : AndroidViewModel(application) {
                 if (current?.id != lastTrackId) {
                     lastTrackId = current?.id
                     loadLyricsForTrack(current)
+                    if (current != null) {
+                        recordTrackHistory(current)
+                    }
                 }
             }
         }
@@ -370,6 +374,7 @@ class AurisViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             val favs = libraryRepo.getFavorites()
             val playlists = libraryRepo.getSavedPlaylists()
+            val history = libraryRepo.getHistory()
             _uiState.update { state ->
                 val syncedTracks = when {
                     state.viewingFavorites -> favs
@@ -381,9 +386,23 @@ class AurisViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 state.copy(
                     favoriteTracks = favs,
+                    historyTracks = history,
                     savedPlaylists = playlists,
                     spotifyTracks = syncedTracks,
                 )
+            }
+        }
+    }
+
+    private fun recordTrackHistory(track: Track) {
+        viewModelScope.launch(Dispatchers.IO) {
+            libraryRepo.recordHistory(track)
+            val history = libraryRepo.getHistory()
+            _uiState.update { it.copy(historyTracks = history) }
+            _uiState.value.activeServer?.let { server ->
+                if (serverClient.isServerReachable(server)) {
+                    serverClient.syncRecordHistory(server, track)
+                }
             }
         }
     }
@@ -636,6 +655,50 @@ class AurisViewModel(application: Application) : AndroidViewModel(application) {
                 selectedCollectionCover = null,
                 spotifyTracks = favs,
             )
+        }
+    }
+
+    fun openHistory() {
+        val hist = _uiState.value.historyTracks
+        _uiState.update {
+            it.copy(
+                selectedSavedPlaylistId = null,
+                viewingFavorites = false,
+                viewingAllUnified = false,
+                selectedCollectionTitle = if (_uiState.value.language == AppLanguage.PT_BR) "Histórico" else "History",
+                selectedCollectionCover = null,
+                spotifyTracks = hist,
+            )
+        }
+    }
+
+    fun shareTrack(track: Track) {
+        viewModelScope.launch {
+            val server = _uiState.value.activeServer
+            val shareUrl = if (server != null && serverClient.isServerReachable(server)) {
+                serverClient.createShareLink(server, track).getOrNull()
+            } else null
+
+            val finalLink = shareUrl
+                ?: track.youtubeUrl?.takeIf { it.isNotBlank() }
+                ?: track.spotifyId?.let { "https://open.spotify.com/track/$it" }
+                ?: ""
+
+            val text = if (finalLink.isNotBlank()) {
+                "Ouça \"${track.title}\" — ${track.artist}\n$finalLink"
+            } else {
+                "Ouça \"${track.title}\" — ${track.artist}"
+            }
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, track.title)
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            val chooser = Intent.createChooser(sendIntent, "Compartilhar música").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching { app.startActivity(chooser) }
+                .onFailure { _messages.tryEmit("Não foi possível abrir o compartilhamento.") }
         }
     }
 
@@ -1518,7 +1581,7 @@ class AurisViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(syncLoading = true) }
             serverClient.syncPull(server)
-                .onSuccess { (remoteFavs, remotePlaylists) ->
+                .onSuccess { (remoteFavs, remotePlaylists, remoteHistory) ->
                     withContext(Dispatchers.IO) {
                         val existingFavIds = libraryRepo.getFavorites().map { it.id }.toSet()
                         remoteFavs.forEach { fav ->
@@ -1530,6 +1593,12 @@ class AurisViewModel(application: Application) : AndroidViewModel(application) {
                         remotePlaylists.forEach { rp ->
                             if (rp.id !in existingPlaylists) {
                                 libraryRepo.upsertPlaylist(rp)
+                            }
+                        }
+                        val existingHistIds = libraryRepo.getHistory().map { it.id }.toSet()
+                        remoteHistory.asReversed().forEach { rh ->
+                            if (rh.id !in existingHistIds) {
+                                libraryRepo.recordHistory(rh)
                             }
                         }
                         // Push local items that server doesn't have yet
@@ -1545,12 +1614,20 @@ class AurisViewModel(application: Application) : AndroidViewModel(application) {
                                 serverClient.syncUpsertPlaylist(server, lp)
                             }
                         }
+                        val remoteHistIds = remoteHistory.map { it.id }.toSet()
+                        libraryRepo.getHistory().take(25).forEach { lh ->
+                            if (lh.id !in remoteHistIds) {
+                                serverClient.syncRecordHistory(server, lh)
+                            }
+                        }
                     }
                     val favs = withContext(Dispatchers.IO) { libraryRepo.getFavorites() }
                     val playlists = withContext(Dispatchers.IO) { libraryRepo.getSavedPlaylists() }
+                    val history = withContext(Dispatchers.IO) { libraryRepo.getHistory() }
                     _uiState.update {
                         it.copy(
                             favoriteTracks = favs,
+                            historyTracks = history,
                             savedPlaylists = playlists,
                             syncLoading = false,
                         )
@@ -1694,7 +1771,7 @@ class AurisViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun pullRemoteLibraryQuietly(server: ServerConfig) {
-        serverClient.syncPull(server).onSuccess { (remoteFavs, remotePlaylists) ->
+        serverClient.syncPull(server).onSuccess { (remoteFavs, remotePlaylists, remoteHistory) ->
             var changed = false
             withContext(Dispatchers.IO) {
                 val existingFavIds = libraryRepo.getFavorites().map { it.id }.toSet()
@@ -1711,13 +1788,22 @@ class AurisViewModel(application: Application) : AndroidViewModel(application) {
                         changed = true
                     }
                 }
+                val existingHistIds = libraryRepo.getHistory().map { it.id }.toSet()
+                remoteHistory.asReversed().forEach { rh ->
+                    if (rh.id !in existingHistIds) {
+                        libraryRepo.recordHistory(rh)
+                        changed = true
+                    }
+                }
             }
             if (changed) {
                 val favs = withContext(Dispatchers.IO) { libraryRepo.getFavorites() }
                 val playlists = withContext(Dispatchers.IO) { libraryRepo.getSavedPlaylists() }
+                val history = withContext(Dispatchers.IO) { libraryRepo.getHistory() }
                 _uiState.update {
                     it.copy(
                         favoriteTracks = favs,
+                        historyTracks = history,
                         savedPlaylists = playlists,
                     )
                 }

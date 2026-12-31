@@ -3,6 +3,7 @@ const I18N = {
     navAll: "All Music",
     navDiscover: "Discover",
     navFavorites: "Liked Songs",
+    navHistory: "History",
     navPlaylists: "Playlists",
     navLibrary: "Local Folder",
     navUpload: "Uploads",
@@ -45,7 +46,8 @@ const I18N = {
       all: { index: 0, title: "All Music", subtitle: "All server folders combined into a single queue.", emptyTitle: "Your library is empty", emptyHint: "Discover tracks, download YouTube links, upload files, or drop audio into data/library/." },
       catalog: { index: 1, title: "Discover", subtitle: "Search tracks, albums, and artists — play on PC or send to your phone.", emptyTitle: "Search any song, album, or artist", emptyHint: "Type above to explore the catalog with official covers." },
       favorites: { index: 2, title: "Liked Songs", subtitle: "Synced favorites across Web and your Auris Android app.", emptyTitle: "No liked songs yet", emptyHint: "Tap the heart on any track to sync it here." },
-      playlists: { index: 3, title: "Playlists", subtitle: "Spotify and YouTube Music playlists synced from your app or imported here.", emptyTitle: "", emptyHint: "" },
+      history: { index: 3, title: "History", subtitle: "Recently played tracks synced across Web and your Android app.", emptyTitle: "No history yet", emptyHint: "Play any song on the app or Web to see it here." },
+      playlists: { index: 4, title: "Playlists", subtitle: "Spotify and YouTube Music playlists synced from your app or imported here.", emptyTitle: "", emptyHint: "" },
       spotify: { index: 4, title: "Spotify", subtitle: "Public playlists imported by link and audio in data/media/spotify/.", emptyTitle: "No tracks in spotify/ yet", emptyHint: "Paste a playlist link above and save tracks to your server." },
       youtube: { index: 5, title: "YouTube", subtitle: "Audio downloaded directly into data/media/youtube/.", emptyTitle: "No YouTube downloads yet", emptyHint: "Paste a YouTube link above to download straight to your server." },
       library: { index: 6, title: "Local Folder", subtitle: "Files placed manually in data/library/ (supports subfolders).", emptyTitle: "No files in data/library/", emptyHint: "Drop audio files into data/library/ and click \"Scan library/\"." },
@@ -57,6 +59,7 @@ const I18N = {
     navAll: "Todas as Músicas",
     navDiscover: "Descobrir",
     navFavorites: "Músicas Curtidas",
+    navHistory: "Histórico",
     navPlaylists: "Playlists",
     navLibrary: "Pasta Local",
     navUpload: "Uploads",
@@ -99,7 +102,8 @@ const I18N = {
       all: { index: 0, title: "Todas as Músicas", subtitle: "Todas as pastas do servidor combinadas em uma única fila.", emptyTitle: "Sua biblioteca está vazia", emptyHint: "Busque em Descobrir, baixe do YouTube, envie arquivos ou jogue em data/library/." },
       catalog: { index: 1, title: "Descobrir", subtitle: "Busque músicas, álbuns e artistas — toque no PC ou mande direto para o celular.", emptyTitle: "Busque qualquer música, álbum ou artista", emptyHint: "Digite acima para explorar o catálogo com capas oficiais." },
       favorites: { index: 2, title: "Músicas Curtidas", subtitle: "Favoritas sincronizadas entre o navegador e o app Android.", emptyTitle: "Nenhuma música curtida ainda", emptyHint: "Toque no coração em qualquer música para sincronizar aqui." },
-      playlists: { index: 3, title: "Playlists", subtitle: "Playlists do Spotify e YouTube Music sincronizadas do app ou importadas aqui.", emptyTitle: "", emptyHint: "" },
+      history: { index: 3, title: "Histórico", subtitle: "Músicas reproduzidas recentemente entre o Web e o app Android.", emptyTitle: "Nenhum histórico ainda", emptyHint: "Toque qualquer música no app ou no Web para aparecer aqui." },
+      playlists: { index: 4, title: "Playlists", subtitle: "Playlists do Spotify e YouTube Music sincronizadas do app ou importadas aqui.", emptyTitle: "", emptyHint: "" },
       spotify: { index: 4, title: "Spotify", subtitle: "Playlists públicas importadas por link e áudios em data/media/spotify/.", emptyTitle: "Nenhuma música na pasta spotify/", emptyHint: "Cole o link de uma playlist acima para salvar." },
       youtube: { index: 5, title: "YouTube", subtitle: "Áudios baixados por link em data/media/youtube/.", emptyTitle: "Nenhum download do YouTube ainda", emptyHint: "Cole um link do YouTube acima para baixar para o servidor." },
       library: { index: 6, title: "Pasta Local", subtitle: "Arquivos colocados manualmente em data/library/ (suporta subpastas).", emptyTitle: "Nenhum arquivo em data/library/", emptyHint: "Copie músicas para data/library/ e clique em \"Escanear library/\"." },
@@ -120,6 +124,7 @@ const SVG = {
   pc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
   phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>',
   edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>',
 };
 
 const state = {
@@ -133,6 +138,7 @@ const state = {
   allTracks: [],
   favorites: [],
   favoriteIds: new Set(),
+  history: [],
   playlists: [],
   syncedPlaylists: [],
   catalogTracks: [],
@@ -230,7 +236,7 @@ function applyLanguage(lang) {
 
 function updateCounts() {
   const seenPl = new Set([...(state.syncedPlaylists || []).map((p) => p.id), ...(state.playlists || []).map((p) => p.id)]);
-  const counts = { all: state.allTracks.length, spotify: 0, youtube: 0, library: 0, upload: 0, favorites: state.favorites.length, playlists: seenPl.size };
+  const counts = { all: state.allTracks.length, spotify: 0, youtube: 0, library: 0, upload: 0, favorites: state.favorites.length, history: (state.history || []).length, playlists: seenPl.size };
   state.allTracks.forEach((tr) => {
     const src = (tr.source || "upload").toLowerCase();
     if (counts[src] !== undefined) counts[src]++;
@@ -334,17 +340,19 @@ async function pollLiveUpdates() {
 
     if (sync || pls) {
       const nextFavs = sync?.favorites || state.favorites;
+      const nextHist = sync?.history || state.history || [];
       const nextSyncPls = sync?.playlists || state.syncedPlaylists;
       const nextPls = pls || state.playlists;
-      const plSig = `${nextFavs.length}|${nextSyncPls.map((p) => `${p.id}:${p.updated_at}`).join(",")}|${nextPls.map((p) => `${p.id}:${p.updated_at}`).join(",")}`;
+      const plSig = `${nextFavs.length}|${nextHist.length}:${nextHist[0]?.id || ""}|${nextSyncPls.map((p) => `${p.id}:${p.updated_at}`).join(",")}|${nextPls.map((p) => `${p.id}:${p.updated_at}`).join(",")}`;
       if (lastPlaylistsSig && plSig !== lastPlaylistsSig) {
         state.favorites = nextFavs;
         state.favoriteIds = new Set(nextFavs.map((f) => f.id));
+        state.history = nextHist;
         state.syncedPlaylists = nextSyncPls;
         state.playlists = nextPls;
         updateCounts();
         renderPlaylists();
-        if (state.tab === "favorites") renderCurrentList();
+        if (state.tab === "favorites" || state.tab === "history") renderCurrentList();
         if (state.tab === "manage") renderAdminPlaylists();
       }
       lastPlaylistsSig = plSig;
@@ -374,9 +382,10 @@ async function loadSyncLibrary() {
     const sync = await apiFetch("/api/sync/library");
     state.favorites = sync.favorites || [];
     state.favoriteIds = new Set(state.favorites.map((f) => f.id));
+    state.history = sync.history || [];
     state.syncedPlaylists = sync.playlists || [];
     updateCounts();
-    if (state.tab === "favorites") renderCurrentList();
+    if (state.tab === "favorites" || state.tab === "history") renderCurrentList();
     if (state.tab === "spotify") renderPlaylists();
   } catch (_) {}
 }
@@ -518,6 +527,7 @@ function renderDeviceOptions() {
 function activeDisplayList() {
   if (state.tab === "catalog") return state.catalogTracks;
   if (state.tab === "favorites") return state.favorites;
+  if (state.tab === "history") return state.history || [];
   if (state.tab === "all") return state.allTracks;
   return state.allTracks.filter((tr) => (tr.source || "upload").toLowerCase() === state.tab);
 }
@@ -628,6 +638,25 @@ function renderTracks() {
       } catch (err) { toast(err.message); }
     };
     actions.append(favBtn);
+
+    const shareBtn = document.createElement("button");
+    shareBtn.className = "icon-btn";
+    shareBtn.title = state.lang === "pt-BR" ? "Compartilhar" : "Share";
+    shareBtn.innerHTML = SVG.share;
+    shareBtn.onclick = async (e) => {
+      e.stopPropagation();
+      try {
+        const res = await apiFetch("/api/share", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ server_track_id: track.file_name ? track.id : "", track }),
+        });
+        const fullUrl = `${window.location.origin}${res.url}`;
+        await navigator.clipboard?.writeText(fullUrl).catch(() => {});
+        toast(`${state.lang === "pt-BR" ? "Link público copiado" : "Public link copied"}: ${fullUrl}`);
+      } catch (err) { toast(err.message); }
+    };
+    actions.append(shareBtn);
 
     if (track.file_name) {
       const dl = document.createElement("a");
@@ -842,6 +871,13 @@ async function playQueue(list, index, direction = 1) {
   }
   el("player-title").textContent = track.title;
   el("player-artist").textContent = track.artist;
+  if (track.id) {
+    apiFetch("/api/sync/history", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ track_id: track.id, track }),
+    }).catch(() => {});
+  }
   const cacheKey = `${track.artist || ""} ${track.title || ""}`.trim();
   const cachedArt = (window.__coverCache && window.__coverCache[cacheKey]) || "";
   const artUrl = track.artwork_uri || track.artworkUri || cachedArt || ytThumbUrl(track.youtube_url) || (track.file_name ? mediaUrl(`/api/tracks/${track.id}/cover`) : "");

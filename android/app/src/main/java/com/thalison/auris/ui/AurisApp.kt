@@ -72,6 +72,7 @@ import kotlinx.coroutines.launch
 import com.thalison.auris.ui.components.FullPlayerSheet
 import com.thalison.auris.ui.components.LocalCancelDownload
 import com.thalison.auris.ui.components.LocalCancelUpload
+import com.thalison.auris.ui.components.LocalShareTrack
 import com.thalison.auris.ui.components.MiniPlayerBar
 import com.thalison.auris.ui.i18n.AurisStrings
 import com.thalison.auris.ui.i18n.LocalStrings
@@ -259,6 +260,7 @@ fun AurisApp(viewModel: AurisViewModel) {
         LocalStrings provides strings,
         LocalCancelDownload provides viewModel::cancelDownload,
         LocalCancelUpload provides viewModel::cancelUpload,
+        LocalShareTrack provides viewModel::shareTrack,
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -385,6 +387,7 @@ fun AurisApp(viewModel: AurisViewModel) {
                             onOpenAllUnified = viewModel::openAllUnified,
                             onPlayAllUnified = viewModel::playAllUnified,
                             onOpenFavorites = viewModel::openFavorites,
+                            onOpenHistory = viewModel::openHistory,
                             onOpenYouTubeLiked = { viewModel.importSpotifyLink("https://www.youtube.com/playlist?list=LM") },
                             onOpenSavedPlaylist = viewModel::openSavedPlaylist,
                             onSyncSavedPlaylist = viewModel::syncSavedPlaylist,

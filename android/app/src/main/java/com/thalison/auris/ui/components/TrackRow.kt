@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -53,6 +54,7 @@ import com.thalison.auris.ui.i18n.LocalStrings
 
 val LocalCancelDownload = compositionLocalOf<(Track) -> Unit> { {} }
 val LocalCancelUpload = compositionLocalOf<(Track) -> Unit> { {} }
+val LocalShareTrack = compositionLocalOf<(Track) -> Unit> { {} }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -73,6 +75,7 @@ fun TrackRow(
 ) {
     val cancelDownload = LocalCancelDownload.current
     val cancelUpload = LocalCancelUpload.current
+    val shareTrack = LocalShareTrack.current
     var confirmCancelMode by remember { mutableStateOf<String?>(null) }
 
     if (confirmCancelMode != null) {
@@ -249,6 +252,15 @@ fun TrackRow(
                     modifier = Modifier.size(20.dp),
                 )
             }
+        }
+
+        IconButton(onClick = { shareTrack(track) }, modifier = Modifier.size(32.dp)) {
+            Icon(
+                imageVector = Icons.Outlined.Share,
+                contentDescription = "Compartilhar",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }

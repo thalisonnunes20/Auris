@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -110,9 +111,15 @@ func NewHandler(cfg config.Config, store *db.Store) http.Handler {
 
 	h.mux.HandleFunc("GET /api/sync/library", h.requireAuth(h.handleSyncLibrary, false))
 	h.mux.HandleFunc("POST /api/sync/favorites/toggle", h.requireAuth(h.handleSyncToggleFavorite, false))
+	h.mux.HandleFunc("POST /api/sync/history", h.requireAuth(h.handleSyncRecordHistory, false))
 	h.mux.HandleFunc("POST /api/sync/playlists", h.requireAuth(h.handleSyncUpsertPlaylist, false))
 	h.mux.HandleFunc("DELETE /api/sync/playlists/{id}", h.requireAuth(h.handleSyncDeletePlaylist, false))
 	h.mux.HandleFunc("POST /api/sync/playlists/import-file", h.requireAuth(h.handleSyncImportPlaylistFile, false))
+
+	h.mux.HandleFunc("POST /api/share", h.requireAuth(h.handleCreateShare, false))
+	h.mux.HandleFunc("GET /s/{id}", h.handlePublicSharePage)
+	h.mux.HandleFunc("GET /api/share/{id}/stream", h.handlePublicShareStream)
+	h.mux.HandleFunc("GET /api/share/{id}/cover", h.handlePublicShareCover)
 
 	h.mux.HandleFunc("GET /api/admin/settings", h.requireAdmin(h.handleAdminGetSettings))
 	h.mux.HandleFunc("POST /api/admin/settings", h.requireAdmin(h.handleAdminUpdateSettings))
@@ -463,10 +470,37 @@ func (h *Handler) handleSyncLibrary(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "Failed to load playlists")
 		return
 	}
+	history, err := h.store.ListUserHistory(r.Context(), uid, 100)
+	if err != nil {
+		history = make([]json.RawMessage, 0)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"favorites": favs,
 		"playlists": playlists,
+		"history":   history,
 	})
+}
+
+func (h *Handler) handleSyncRecordHistory(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		TrackID string          `json:"track_id"`
+		Track   json.RawMessage `json:"track"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil || strings.TrimSpace(body.TrackID) == "" {
+		writeError(w, http.StatusBadRequest, "Invalid history payload")
+		return
+	}
+	if err := h.store.RecordUserHistory(
+		r.Context(),
+		currentUserID(r),
+		body.TrackID,
+		string(body.Track),
+		time.Now().UTC().Format(time.RFC3339Nano),
+	); err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to record history")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"recorded": true})
 }
 
 func (h *Handler) handleSyncToggleFavorite(w http.ResponseWriter, r *http.Request) {
@@ -1837,4 +1871,209 @@ func (h *Handler) handleAdminDeleteUser(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"deleted": true, "id": id})
+}
+
+func (h *Handler) handleCreateShare(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ServerTrackID string          `json:"server_track_id"`
+		Track         json.RawMessage `json:"track"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil || len(body.Track) == 0 {
+		writeError(w, http.StatusBadRequest, "Invalid share payload")
+		return
+	}
+	fullID, err := newHexID()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to create share link")
+		return
+	}
+	shareID := fullID[:12]
+	srvID := strings.TrimSpace(body.ServerTrackID)
+	if err := h.store.CreateSharedTrack(r.Context(), shareID, string(body.Track), srvID, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to save shared track")
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"id":  shareID,
+		"url": "/s/" + shareID,
+	})
+}
+
+func (h *Handler) handlePublicSharePage(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	trackJSON, _, found, err := h.store.GetSharedTrack(r.Context(), id)
+	if err != nil || !found {
+		http.NotFound(w, r)
+		return
+	}
+	var tr struct {
+		Title  string `json:"title"`
+		Artist string `json:"artist"`
+		Album  string `json:"album"`
+	}
+	_ = json.Unmarshal([]byte(trackJSON), &tr)
+	if tr.Title == "" {
+		tr.Title = "Auris Track"
+	}
+	if tr.Artist == "" {
+		tr.Artist = "Auris"
+	}
+
+	safeID := html.EscapeString(id)
+	safeTitle := html.EscapeString(tr.Title)
+	safeArtist := html.EscapeString(tr.Artist)
+	safeAlbum := html.EscapeString(tr.Album)
+	safeServerName := html.EscapeString(h.cfg.ServerName)
+
+	page := fmt.Sprintf(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>%s — %s | Auris</title>
+  <style>
+    :root { --bg:#080b12; --card:#121826; --border:rgba(255,255,255,0.12); --primary:#1db954; --text:#f8fafc; --muted:#94a3b8; }
+    *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+    body{min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at top,#132a1d 0%%,var(--bg) 55%%);color:var(--text);padding:20px}
+    .card{width:min(410px,94vw);background:var(--card);border:1px solid var(--border);border-radius:24px;padding:28px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+    .badge{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;color:#86efac;background:rgba(29,185,84,.16);border:1px solid rgba(29,185,84,.35);padding:4px 12px;border-radius:999px;margin-bottom:18px}
+    .art{width:220px;height:220px;border-radius:18px;object-fit:cover;margin:0 auto 18px;display:block;background:#1e293b;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+    h1{font-size:1.35rem;margin-bottom:6px;line-height:1.25}
+    .artist{color:var(--muted);font-size:.98rem;margin-bottom:4px}
+    .album{color:var(--muted);font-size:.82rem;opacity:.8;margin-bottom:20px}
+    .controls{display:flex;flex-direction:column;gap:12px;align-items:center}
+    .play{width:62px;height:62px;border-radius:50%%;border:none;background:var(--primary);color:#04170b;cursor:pointer;display:grid;place-items:center;box-shadow:0 8px 24px rgba(29,185,84,.35);transition:transform .14s ease}
+    .play:hover{transform:scale(1.06)}
+    .seek-wrap{width:100%%;display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+    input[type=range]{flex:1;accent-color:var(--primary);cursor:pointer}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">%s</span>
+    <img class="art" src="/api/share/%s/cover" onerror="this.src='/icon.png'" alt="Cover" />
+    <h1>%s</h1>
+    <p class="artist">%s</p>
+    <p class="album">%s</p>
+    <div class="controls">
+      <button id="play" class="play" aria-label="Play/Pause">
+        <svg id="ico" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="8,5 19,12 8,19"/></svg>
+      </button>
+      <div class="seek-wrap">
+        <span id="cur">0:00</span>
+        <input id="seek" type="range" min="0" max="100" value="0" />
+        <span id="dur">0:00</span>
+      </div>
+    </div>
+    <audio id="aud" preload="metadata" src="/api/share/%s/stream"></audio>
+  </div>
+  <script>
+    const a=document.getElementById("aud"),p=document.getElementById("play"),ico=document.getElementById("ico"),s=document.getElementById("seek"),c=document.getElementById("cur"),d=document.getElementById("dur");
+    const fmt=t=>!Number.isFinite(t)||t<=0?"0:00":Math.floor(t/60)+":"+String(Math.floor(t%%60)).padStart(2,"0");
+    p.onclick=()=>a.paused?a.play():a.pause();
+    a.onplay=()=>ico.innerHTML='<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>';
+    a.onpause=()=>ico.innerHTML='<polygon points="8,5 19,12 8,19"/>';
+    a.ontimeupdate=()=>{c.textContent=fmt(a.currentTime);d.textContent=fmt(a.duration);if(a.duration>0)s.value=(a.currentTime/a.duration)*100;};
+    s.oninput=()=>{if(a.duration>0)a.currentTime=(s.value/100)*a.duration;};
+  </script>
+</body>
+</html>`, safeTitle, safeArtist, safeServerName, safeID, safeTitle, safeArtist, safeAlbum, safeID)
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(page))
+}
+
+func (h *Handler) handlePublicShareStream(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	trackJSON, srvTrackID, found, err := h.store.GetSharedTrack(r.Context(), id)
+	if err != nil || !found {
+		writeError(w, http.StatusNotFound, "Shared track not found")
+		return
+	}
+	if srvTrackID != "" {
+		if track, err := h.store.GetTrack(r.Context(), srvTrackID); err == nil && track != nil {
+			if filePath, err := h.cfg.ResolveTrackPath(track.Source, track.FileName); err == nil {
+				if f, err := os.Open(filePath); err == nil {
+					defer f.Close()
+					if info, err := f.Stat(); err == nil {
+						w.Header().Set("Content-Type", track.MimeType)
+						http.ServeContent(w, r, filepath.Base(filePath), info.ModTime(), f)
+						return
+					}
+				}
+			}
+		}
+	}
+
+	var tr struct {
+		Title      string `json:"title"`
+		Artist     string `json:"artist"`
+		YouTubeURL string `json:"youtube_url"`
+	}
+	_ = json.Unmarshal([]byte(trackJSON), &tr)
+	videoURL := strings.TrimSpace(tr.YouTubeURL)
+	if videoURL == "" {
+		foundURL, err := youtube.SearchFirstVideoURL(r.Context(), strings.TrimSpace(tr.Artist+" - "+tr.Title+" audio"))
+		if err != nil {
+			writeError(w, http.StatusNotFound, "Audio unavailable")
+			return
+		}
+		videoURL = foundURL
+	}
+	resolved, err := youtube.ResolveAudioStream(r.Context(), videoURL)
+	if err != nil || resolved.StreamURL == "" {
+		writeError(w, http.StatusBadGateway, "Failed to resolve audio")
+		return
+	}
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, resolved.StreamURL, nil)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "Failed to stream audio")
+		return
+	}
+	if rng := r.Header.Get("Range"); rng != "" {
+		req.Header.Set("Range", rng)
+	}
+	resp, err := (&http.Client{Timeout: 0}).Do(req)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "Failed to stream audio")
+		return
+	}
+	defer resp.Body.Close()
+	for _, hdr := range []string{"Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"} {
+		if val := resp.Header.Get(hdr); val != "" {
+			w.Header().Set(hdr, val)
+		}
+	}
+	w.WriteHeader(resp.StatusCode)
+	_, _ = io.Copy(w, resp.Body)
+}
+
+func (h *Handler) handlePublicShareCover(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	trackJSON, srvTrackID, found, err := h.store.GetSharedTrack(r.Context(), id)
+	if err != nil || !found {
+		http.NotFound(w, r)
+		return
+	}
+	if srvTrackID != "" {
+		if track, err := h.store.GetTrack(r.Context(), srvTrackID); err == nil && track != nil && track.CoverFile != nil && *track.CoverFile != "" {
+			coverPath := filepath.Join(h.cfg.CoversDir(), filepath.Base(*track.CoverFile))
+			if _, statErr := os.Stat(coverPath); statErr == nil {
+				http.ServeFile(w, r, coverPath)
+				return
+			}
+		}
+	}
+	var tr struct {
+		ArtworkURI string `json:"artwork_uri"`
+		Artwork2   string `json:"artworkUri"`
+	}
+	_ = json.Unmarshal([]byte(trackJSON), &tr)
+	art := firstNonEmpty(tr.ArtworkURI, tr.Artwork2)
+	if strings.HasPrefix(art, "http://") || strings.HasPrefix(art, "https://") {
+		http.Redirect(w, r, art, http.StatusFound)
+		return
+	}
+	http.Redirect(w, r, "/icon.png", http.StatusFound)
 }

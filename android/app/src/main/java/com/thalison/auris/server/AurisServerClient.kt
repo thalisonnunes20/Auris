@@ -47,6 +47,12 @@ data class RemoteCommand(
     val volume: Float = -1f,
 )
 
+data class SyncLibrarySnapshot(
+    val favorites: List<Track>,
+    val playlists: List<SavedPlaylist>,
+    val history: List<Track>,
+)
+
 data class ServerResolvedAudio(
     val streamUrl: String,
     val durationMs: Long,
@@ -508,7 +514,7 @@ class AurisServerClient(
 
     suspend fun syncPull(
         server: ServerConfig,
-    ): Result<Pair<List<Track>, List<SavedPlaylist>>> = withContext(Dispatchers.IO) {
+    ): Result<SyncLibrarySnapshot> = withContext(Dispatchers.IO) {
         runCatching {
             val base = normalizeBaseUrl(server.baseUrl)
             val req = Request.Builder()
@@ -548,7 +554,58 @@ class AurisServerClient(
                         )
                     }
                 }
-                favorites to playlists
+                val histArr = obj.optJSONArray("history") ?: JSONArray()
+                val history = buildList(histArr.length()) {
+                    for (i in 0 until histArr.length()) {
+                        histArr.optJSONObject(i)?.let { add(parseSyncTrack(it, server)) }
+                    }
+                }
+                SyncLibrarySnapshot(favorites = favorites, playlists = playlists, history = history)
+            }
+        }
+    }
+
+    suspend fun syncRecordHistory(
+        server: ServerConfig,
+        track: Track,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val base = normalizeBaseUrl(server.baseUrl)
+            val payload = JSONObject()
+                .put("track_id", track.id)
+                .put("track", trackToSyncJson(track))
+                .toString()
+            val req = Request.Builder()
+                .url("$base/api/sync/history")
+                .withServerAuth(server)
+                .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+            okHttpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) throw IOException("Sync history failed (HTTP ${resp.code})")
+            }
+        }
+    }
+
+    suspend fun createShareLink(
+        server: ServerConfig,
+        track: Track,
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val base = normalizeBaseUrl(server.baseUrl)
+            val payload = JSONObject()
+                .put("server_track_id", track.serverTrackId ?: "")
+                .put("track", trackToSyncJson(track))
+                .toString()
+            val req = Request.Builder()
+                .url("$base/api/share")
+                .withServerAuth(server)
+                .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+            okHttpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) throw IOException("Share failed (HTTP ${resp.code})")
+                val obj = JSONObject(resp.body?.string().orEmpty())
+                val path = obj.getString("url")
+                "$base$path"
             }
         }
     }

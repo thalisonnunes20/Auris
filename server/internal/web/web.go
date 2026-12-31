@@ -20,7 +20,7 @@ func NewHandler(apiHandler http.Handler) http.Handler {
 	fileServer := http.FileServer(http.FS(staticSub))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/health" {
+		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/health" || strings.HasPrefix(r.URL.Path, "/s/") {
 			apiHandler.ServeHTTP(w, r)
 			return
 		}

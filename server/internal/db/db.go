@@ -79,6 +79,21 @@ CREATE TABLE IF NOT EXISTS server_settings (
 	key TEXT PRIMARY KEY,
 	value TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS user_history (
+	user_id TEXT NOT NULL,
+	track_id TEXT NOT NULL,
+	track_json TEXT NOT NULL,
+	played_at TEXT NOT NULL,
+	PRIMARY KEY (user_id, track_id)
+);
+
+CREATE TABLE IF NOT EXISTS shared_tracks (
+	id TEXT PRIMARY KEY,
+	track_json TEXT NOT NULL,
+	server_track_id TEXT,
+	created_at TEXT NOT NULL
+);
 `
 
 type Track struct {
@@ -676,6 +691,69 @@ func (s *Store) SetTrackCover(ctx context.Context, id, coverFile string) error {
 		coverFile, id,
 	)
 	return err
+}
+
+func (s *Store) RecordUserHistory(ctx context.Context, userID, trackID, trackJSON, playedAt string) error {
+	_, err := s.db.ExecContext(
+		ctx,
+		`INSERT INTO user_history (user_id, track_id, track_json, played_at)
+		 VALUES (?, ?, ?, ?)
+		 ON CONFLICT(user_id, track_id) DO UPDATE SET
+			track_json = excluded.track_json,
+			played_at = excluded.played_at`,
+		userID, trackID, trackJSON, playedAt,
+	)
+	return err
+}
+
+func (s *Store) ListUserHistory(ctx context.Context, userID string, limit int) ([]json.RawMessage, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	rows, err := s.db.QueryContext(
+		ctx,
+		`SELECT track_json FROM user_history WHERE user_id = ? ORDER BY played_at DESC LIMIT ?`,
+		userID, limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]json.RawMessage, 0)
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return nil, err
+		}
+		out = append(out, json.RawMessage(raw))
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) CreateSharedTrack(ctx context.Context, id, trackJSON, serverTrackID, createdAt string) error {
+	_, err := s.db.ExecContext(
+		ctx,
+		`INSERT INTO shared_tracks (id, track_json, server_track_id, created_at) VALUES (?, ?, ?, ?)`,
+		id, trackJSON, serverTrackID, createdAt,
+	)
+	return err
+}
+
+func (s *Store) GetSharedTrack(ctx context.Context, id string) (trackJSON string, serverTrackID string, found bool, err error) {
+	var srv sql.NullString
+	err = s.db.QueryRowContext(
+		ctx,
+		`SELECT track_json, server_track_id FROM shared_tracks WHERE id = ?`,
+		id,
+	).Scan(&trackJSON, &srv)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", false, nil
+	}
+	if err != nil {
+		return "", "", false, err
+	}
+	return trackJSON, srv.String, true, nil
 }
 
 type scanner interface {
